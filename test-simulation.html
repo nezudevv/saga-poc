@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulation Modal Test</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #0f172a;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            width: 90%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .modal-header {
+            border-bottom: 1px solid #475569;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #f1f5f9;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: rgba(71, 85, 105, 0.5);
+            padding: 16px;
+            border-radius: 8px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #10b981;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .result-item {
+            background: #334155;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .result-icon {
+            font-size: 18px;
+        }
+
+        .result-title {
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .status-failure {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .result-message {
+            color: #cbd5e1;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .result-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .patient-info {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .patient-field {
+            margin-bottom: 12px;
+        }
+
+        .patient-label {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        .patient-value {
+            color: #f1f5f9;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>Workflow Simulation Test</h1>
+        <p>Test the simulation modal functionality:</p>
+
+        <button @click="showModal = true" class="btn btn-success">
+            ▶️ Show Simulation Results
+        </button>
+
+        <button @click="createMockSimulation" class="btn btn-primary" style="margin-left: 12px;">
+            🔄 Generate Mock Data
+        </button>
+
+        <!-- Modal -->
+        <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div style="display: flex; justify-content: between; align-items: center;">
+                        <h2 class="modal-title">Workflow Simulation Results</h2>
+                        <button @click="showModal = false" style="float: right; background: none; border: none; color: #94a3b8; font-size: 24px; cursor: pointer;">✕</button>
+                    </div>
+                    <p v-if="simulation" style="color: #94a3b8; margin-top: 8px;">
+                        Patient: {{ simulation.patientProfile.name }} •
+                        Started: {{ formatTime(simulation.startTime) }}
+                    </p>
+                </div>
+
+                <!-- Stats -->
+                <div v-if="simulation" class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value">{{ simulation.results.length }}</div>
+                        <div class="stat-label">Total Steps</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: #10b981;">{{ successRate }}%</div>
+                        <div class="stat-label">Success Rate</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: #3b82f6;">{{ totalDuration }}s</div>
+                        <div class="stat-label">Duration</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" :style="{ color: getStatusColor(simulation.status) }">
+                            {{ simulation.status.toUpperCase() }}
+                        </div>
+                        <div class="stat-label">Status</div>
+                    </div>
+                </div>
+
+                <!-- Results List -->
+                <div v-if="simulation && simulation.results.length > 0">
+                    <h3 style="margin-bottom: 16px; color: #f1f5f9;">Step Results</h3>
+                    <div v-for="result in simulation.results" :key="result.stepId" class="result-item">
+                        <div class="result-header">
+                            <span class="result-icon">{{ getStepIcon(result.stepType) }}</span>
+                            <span class="result-title">{{ result.stepName }}</span>
+                            <span class="status-badge" :class="getStatusClass(result.status)">
+                                {{ getStatusIcon(result.status) }} {{ getStatusText(result.status) }}
+                            </span>
+                        </div>
+                        <div class="result-message">{{ result.message }}</div>
+                        <div class="result-meta">
+                            <span>{{ formatTime(result.timestamp) }}</span>
+                            <span v-if="result.duration">{{ result.duration }}s</span>
+                            <span v-if="result.attemptNumber && result.attemptNumber > 1">
+                                Attempt {{ result.attemptNumber }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Patient Info -->
+                <div v-if="simulation" class="patient-info">
+                    <h3 style="margin-bottom: 16px; color: #f1f5f9;">Patient Profile</h3>
+                    <div class="patient-field">
+                        <div class="patient-label">Name</div>
+                        <div class="patient-value">{{ simulation.patientProfile.name }}</div>
+                    </div>
+                    <div class="patient-field">
+                        <div class="patient-label">Phone</div>
+                        <div class="patient-value">{{ simulation.patientProfile.phone }}</div>
+                    </div>
+                    <div class="patient-field">
+                        <div class="patient-label">Specialty</div>
+                        <div class="patient-value">{{ simulation.patientProfile.specialty }}</div>
+                    </div>
+                    <div class="patient-field">
+                        <div class="patient-label">Response Rate</div>
+                        <div class="patient-value">{{ Math.round(simulation.patientProfile.responseRate * 100) }}%</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 24px; text-align: right;">
+                    <button @click="showModal = false" class="btn btn-primary">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const showModal = ref(false);
+                const simulation = ref(null);
+
+                const successRate = computed(() => {
+                    if (!simulation.value || simulation.value.results.length === 0) return 0;
+                    const successful = simulation.value.results.filter(r => r.status === 'success').length;
+                    return Math.round((successful / simulation.value.results.length) * 100);
+                });
+
+                const totalDuration = computed(() => {
+                    if (!simulation.value) return 0;
+                    return simulation.value.results.reduce((sum, result) => sum + (result.duration || 0), 0);
+                });
+
+                function createMockSimulation() {
+                    simulation.value = {
+                        id: 'sim_' + Date.now(),
+                        workflowId: 'workflow_123',
+                        clinicId: 'clinic_1',
+                        startTime: new Date(Date.now() - 300000), // 5 minutes ago
+                        endTime: new Date(),
+                        status: 'completed',
+                        totalDuration: 280000,
+                        patientProfile: {
+                            name: 'Sarah Johnson',
+                            phone: '(555) 123-4567',
+                            specialty: 'Cardiology',
+                            responseRate: 0.75,
+                            urgencyLevel: 'medium',
+                            preferredContactTime: 'afternoon',
+                            hasVoicemail: true
+                        },
+                        results: [
+                            {
+                                stepId: 'step_trigger',
+                                stepType: 'trigger',
+                                stepName: 'TRIGGER Step',
+                                status: 'success',
+                                message: 'Workflow triggered for Sarah Johnson - Cardiology referral',
+                                timestamp: new Date(Date.now() - 280000),
+                                duration: 1,
+                                details: { patientProfile: 'Sarah Johnson' }
+                            },
+                            {
+                                stepId: 'step_delay',
+                                stepType: 'delay',
+                                stepName: 'DELAY Step',
+                                status: 'success',
+                                message: 'Delayed 5 minutes (business hours only)',
+                                timestamp: new Date(Date.now() - 270000),
+                                duration: 300,
+                                details: { originalDelay: '5 minutes', businessHoursOnly: true }
+                            },
+                            {
+                                stepId: 'step_call',
+                                stepType: 'call',
+                                stepName: 'CALL Step',
+                                status: 'no_response',
+                                message: 'No answer - voicemail left',
+                                timestamp: new Date(Date.now() - 240000),
+                                duration: 35,
+                                attemptNumber: 1,
+                                details: { hasVoicemail: true }
+                            },
+                            {
+                                stepId: 'step_call',
+                                stepType: 'call',
+                                stepName: 'CALL Step',
+                                status: 'success',
+                                message: 'Call connected! Sarah Johnson answered and appointment scheduled successfully',
+                                timestamp: new Date(Date.now() - 180000),
+                                duration: 95,
+                                attemptNumber: 2,
+                                details: { script: 'Hello Sarah, this is Downtown Medical calling...', successful: true }
+                            },
+                            {
+                                stepId: 'step_text',
+                                stepType: 'text',
+                                stepName: 'TEXT Step',
+                                status: 'success',
+                                message: 'Text sent successfully! Sarah Johnson replied: "Thank you, I\'ll call to schedule"',
+                                timestamp: new Date(Date.now() - 120000),
+                                duration: 3,
+                                details: { message: 'Confirmation text sent', patientResponse: true }
+                            }
+                        ]
+                    };
+                    console.log('Mock simulation created:', simulation.value);
+                }
+
+                function formatTime(date) {
+                    return date.toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+
+                function getStepIcon(stepType) {
+                    const icons = {
+                        trigger: '🚀',
+                        delay: '⏳',
+                        call: '📞',
+                        text: '💬',
+                        error: '⚠️'
+                    };
+                    return icons[stepType] || '❓';
+                }
+
+                function getStatusIcon(status) {
+                    const icons = {
+                        success: '✅',
+                        failure: '❌',
+                        no_response: '⏳',
+                        pending: '🔄',
+                        skipped: '⏭️'
+                    };
+                    return icons[status] || '❓';
+                }
+
+                function getStatusText(status) {
+                    const texts = {
+                        success: 'Success',
+                        failure: 'Failed',
+                        no_response: 'No Response',
+                        pending: 'In Progress',
+                        skipped: 'Skipped'
+                    };
+                    return texts[status] || 'Unknown';
+                }
+
+                function getStatusClass(status) {
+                    const classes = {
+                        success: 'status-success',
+                        failure: 'status-failure',
+                        no_response: 'status-success',
+                        pending: 'status-success',
+                        skipped: 'status-success'
+                    };
+                    return classes[status] || 'status-success';
+                }
+
+                function getStatusColor(status) {
+                    const colors = {
+                        completed: '#10b981',
+                        failed: '#ef4444',
+                        running: '#f59e0b',
+                        cancelled: '#6b7280'
+                    };
+                    return colors[status] || '#6b7280';
+                }
+
+                return {
+                    showModal,
+                    simulation,
+                    successRate,
+                    totalDuration,
+                    createMockSimulation,
+                    formatTime,
+                    getStepIcon,
+                    getStatusIcon,
+                    getStatusText,
+                    getStatusClass,
+                    getStatusColor
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

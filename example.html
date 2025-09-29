@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Saga Workflow Designer POC</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="https://unpkg.com/vue@3"></script>
+        <style>
+            body {
+                font-family: "Inter", sans-serif;
+            }
+            .canvas-dragging {
+                cursor: grabbing;
+                user-select: none;
+            }
+            .canvas-dragging * {
+                user-select: none !important;
+            }
+            main {
+                user-select: none;
+            }
+            .node-connector {
+                width: 16px;
+                height: 16px;
+                background-color: white;
+                border: 2px solid #9ca3af;
+                border-radius: 50%;
+                position: absolute;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                user-select: none;
+            }
+            .node-connector:hover {
+                background-color: #3b82f6;
+                border-color: #1d4ed8;
+            }
+            .node-output {
+                right: -8px;
+                top: calc(50% - 8px);
+            }
+            .node-input {
+                left: -8px;
+                top: calc(50% - 8px);
+            }
+        </style>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+            rel="stylesheet"
+        />
+    </head>
+    <body class="bg-slate-100">
+        <div
+            id="app"
+            class="h-screen w-screen text-slate-800 antialiased overflow-hidden"
+        >
+            <!-- The Vue app will be rendered here -->
+        </div>
+
+        <script type="module">
+            const { createApp, ref, reactive, computed, watch } = Vue;
+
+            // --- DATA & CONFIGURATION ---
+            const availableNodes = [
+                {
+                    type: "trigger",
+                    name: "Trigger",
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.46 8.3L21.5 6.24a1 1 0 0 0 0-1.42l-1.08-1.08a1 1 0 0 0-1.42 0L17 5.8a1 1 0 0 0 0 1.42l1.08 1.08a1 1 0 0 0 1.42 0Z"/><path d="m13.41 12.02 2.13-2.12a1 1 0 0 0 0-1.42l-1.09-1.08a1 1 0 0 0-1.41 0L10.9 9.54a1 1 0 0 0 0 1.42l1.09 1.08a1 1 0 0 0 1.42 0Z"/><path d="M12.02 13.41 9.9 11.28a1 1 0 0 0-1.42 0l-1.08 1.09a1 1 0 0 0 0 1.41l2.12 2.13a1 1 0 0 0 1.42 0l1.08-1.09a1 1 0 0 0 0-1.41Z"/><path d="m8.3 19.46-2.06-2.06a1 1 0 0 0-1.42 0l-1.08 1.08a1 1 0 0 0 0 1.42L5.8 22a1 1 0 0 0 1.42 0l1.08-1.08a1 1 0 0 0 0-1.42Z"/></svg>',
+                },
+                {
+                    type: "send-sms",
+                    name: "Send SMS",
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M12 8v4"/><path d="M12 12h.01"/></svg>',
+                },
+                {
+                    type: "make-call",
+                    name: "Make Vapi Call",
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#db2777" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+                },
+                {
+                    type: "wait",
+                    name: "Wait",
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+                },
+                {
+                    type: "if-else",
+                    name: "If/Else",
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="m5 12 7-7 7 7"/></svg>',
+                },
+            ];
+
+            // --- COMPOSABLE FUNCTIONS ---
+            // A composable is just a function that encapsulates and returns reactive state and logic.
+            // This helps keep our main component clean and organizes features into logical chunks.
+
+            /** Manages the core state of the workflow (nodes, connections, selection) */
+            function useWorkflowState() {
+                const state = reactive({
+                    clinics: [
+                        { id: "clinic_1", name: "Nashville Cardiology Group" },
+                        { id: "clinic_2", name: "Franklin Pediatrics" },
+                        { id: "clinic_3", name: "UnityAI Internal Demo" },
+                    ],
+                    selectedClinicId: "clinic_1",
+                    nodes: [
+                        {
+                            id: "node_1",
+                            type: "trigger",
+                            x: 50,
+                            y: 150,
+                            data: {
+                                name: "On New Referral",
+                                summary:
+                                    "Starts when a new referral is created.",
+                            },
+                        },
+                        {
+                            id: "node_2",
+                            type: "send-sms",
+                            x: 350,
+                            y: 100,
+                            data: {
+                                name: "Send Welcome SMS",
+                                summary:
+                                    "Hi {{patient.firstName}}, we have your referral...",
+                                message:
+                                    "Hi {{patient.firstName}}, we have your referral from your provider. We will call you soon to schedule.",
+                            },
+                        },
+                    ],
+                    connections: [],
+                    selectedNode: null,
+                });
+
+                const getNodeType = (type) =>
+                    availableNodes.find((n) => n.type === type) || {};
+
+                function selectNode(node) {
+                    state.selectedNode = node;
+                }
+
+                function deleteSelectedNode() {
+                    if (state.selectedNode) {
+                        state.nodes = state.nodes.filter(
+                            (n) => n.id !== state.selectedNode.id,
+                        );
+                        state.connections = state.connections.filter(
+                            (c) =>
+                                c.from !== state.selectedNode.id &&
+                                c.to !== state.selectedNode.id,
+                        );
+                        state.selectedNode = null;
+                    }
+                }
+
+                function addNode(event, nodeType) {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const newNode = {
+                        id: `node_${Date.now()}`,
+                        type: nodeType.type,
+                        x: event.clientX - rect.left - 128, // center node on drop
+                        y: event.clientY - rect.top - 36,
+                        data: {
+                            name: `New ${nodeType.name}`,
+                            summary: "Click to configure...",
+                        },
+                    };
+                    if (newNode.type === "wait") {
+                        newNode.data.duration = 1;
+                        newNode.data.unit = "days";
+                    }
+                    state.nodes.push(newNode);
+                    selectNode(newNode);
+                }
+
+                function exportJson() {
+                    const workflowData = {
+                        clinicId: state.selectedClinicId,
+                        nodes: state.nodes,
+                        connections: state.connections,
+                    };
+                    // In a real app, you'd download this as a file. For the POC, we just log it.
+                    console.log(JSON.stringify(workflowData, null, 2));
+                    alert("Workflow JSON has been logged to the console.");
+                }
+
+                return {
+                    state,
+                    getNodeType,
+                    selectNode,
+                    deleteSelectedNode,
+                    addNode,
+                    exportJson,
+                };
+            }
+
+            /** Manages all logic for dragging nodes on the canvas */
+            function useNodeDragging(state, connectionState) {
+                const dragInfo = reactive({
+                    isDragging: false,
+                    hasMoved: false,
+                    nodeId: null,
+                    offsetX: 0,
+                    offsetY: 0,
+                    startX: 0,
+                    startY: 0,
+                });
+
+                function handleNodeMouseDown(event, nodeId) {
+                    // Don't start dragging if we're in connection drawing mode
+                    if (connectionState && connectionState.isDrawing) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const node = state.nodes.find((n) => n.id === nodeId);
+                    if (node) {
+                        dragInfo.isDragging = true;
+                        dragInfo.hasMoved = false;
+                        dragInfo.nodeId = nodeId;
+                        dragInfo.offsetX = event.clientX - node.x;
+                        dragInfo.offsetY = event.clientY - node.y;
+                        dragInfo.startX = event.clientX;
+                        dragInfo.startY = event.clientY;
+                    }
+                }
+
+                function handleCanvasMouseMove(event) {
+                    if (dragInfo.isDragging && dragInfo.nodeId) {
+                        const deltaX = Math.abs(
+                            event.clientX - dragInfo.startX,
+                        );
+                        const deltaY = Math.abs(
+                            event.clientY - dragInfo.startY,
+                        );
+
+                        // Only start moving if mouse has moved more than 3 pixels
+                        if (deltaX > 3 || deltaY > 3) {
+                            dragInfo.hasMoved = true;
+                            const node = state.nodes.find(
+                                (n) => n.id === dragInfo.nodeId,
+                            );
+                            if (node) {
+                                node.x = event.clientX - dragInfo.offsetX;
+                                node.y = event.clientY - dragInfo.offsetY;
+                            }
+                        }
+                    }
+                }
+
+                function handleCanvasMouseUp(cancelConnectionFn) {
+                    // Cancel connection drawing if mouse is released
+                    if (cancelConnectionFn) {
+                        cancelConnectionFn();
+                    }
+
+                    if (
+                        dragInfo.isDragging &&
+                        !dragInfo.hasMoved &&
+                        dragInfo.nodeId
+                    ) {
+                        // This was a click, not a drag - select the node
+                        const node = state.nodes.find(
+                            (n) => n.id === dragInfo.nodeId,
+                        );
+                        if (node) {
+                            state.selectedNode = node;
+                        }
+                    }
+
+                    dragInfo.isDragging = false;
+                    dragInfo.hasMoved = false;
+                    dragInfo.nodeId = null;
+                }
+
+                return {
+                    isDragging: computed(() => dragInfo.isDragging),
+                    handleNodeMouseDown,
+                    handleCanvasMouseMove,
+                    handleCanvasMouseUp,
+                };
+            }
+
+            /** Manages creating and rendering connections */
+            function useConnections(state) {
+                const newConnection = reactive({
+                    isDrawing: false,
+                    fromNodeId: null,
+                    previewPath: null,
+                });
+
+                // Expose the connection state for other composables
+                const connectionState = {
+                    get isDrawing() {
+                        return newConnection.isDrawing;
+                    },
+                };
+
+                function cancelConnection() {
+                    newConnection.isDrawing = false;
+                    newConnection.fromNodeId = null;
+                    newConnection.previewPath = null;
+                }
+
+                function handleConnectorMouseDown(nodeId, event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    newConnection.isDrawing = true;
+                    newConnection.fromNodeId = nodeId;
+                }
+
+                function handleConnectorMouseUp(toNodeId) {
+                    if (
+                        newConnection.isDrawing &&
+                        newConnection.fromNodeId &&
+                        newConnection.fromNodeId !== toNodeId
+                    ) {
+                        state.connections.push({
+                            id: `conn_${Date.now()}`,
+                            from: newConnection.fromNodeId,
+                            to: toNodeId,
+                        });
+                    }
+                    newConnection.isDrawing = false;
+                    newConnection.fromNodeId = null;
+                    newConnection.previewPath = null;
+                }
+
+                function updatePreviewPath(event) {
+                    if (!newConnection.isDrawing) return;
+                    const fromNode = state.nodes.find(
+                        (n) => n.id === newConnection.fromNodeId,
+                    );
+                    const canvasRect =
+                        event.currentTarget.getBoundingClientRect();
+                    if (fromNode) {
+                        const startX = fromNode.x + 256;
+                        const startY = fromNode.y + 44; // Approx vertical center
+                        const endX = event.clientX - canvasRect.left;
+                        const endY = event.clientY - canvasRect.top;
+                        const c1x = startX + 60;
+                        const c1y = startY;
+                        const c2x = endX - 60;
+                        const c2y = endY;
+                        newConnection.previewPath = `M ${startX},${startY} C ${c1x},${c1y} ${c2x},${c2y} ${endX},${endY}`;
+                    }
+                }
+
+                const connectionPath = (connection) => {
+                    const fromNode = state.nodes.find(
+                        (n) => n.id === connection.from,
+                    );
+                    const toNode = state.nodes.find(
+                        (n) => n.id === connection.to,
+                    );
+                    if (!fromNode || !toNode) return "";
+                    const startX = fromNode.x + 256; // node width
+                    const startY = fromNode.y + 44;
+                    const endX = toNode.x;
+                    const endY = toNode.y + 44;
+                    const c1x = startX + 60;
+                    const c1y = startY;
+                    const c2x = endX - 60;
+                    const c2y = endY;
+                    return `M ${startX},${startY} C ${c1x},${c1y} ${c2x},${c2y} ${endX},${endY}`;
+                };
+
+                return {
+                    previewPath: computed(() => newConnection.previewPath),
+                    handleConnectorMouseDown,
+                    handleConnectorMouseUp,
+                    updatePreviewPath,
+                    connectionPath,
+                    connectionState,
+                    cancelConnection,
+                };
+            }
+
+            // --- MAIN VUE APP ---
+            const app = createApp({
+                template: `
+            <div class="flex h-screen w-screen text-slate-800 antialiased overflow-hidden">
+                <!-- Header -->
+                <header class="absolute top-0 left-0 right-0 h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-30">
+                    <div class="flex items-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600"><path d="M2 12h2"/><path d="M6 12h2"/><path d="M10 12h2"/><path d="M14 12h2"/><path d="M18 12h2"/><path d="m5 7 1-4 1 4"/><path d="m17 7 1-4 1 4"/><path d="M11 7h2"/><path d="M5 17h14"/><path d="M7 17a2 2 0 1 0-4 0"/><path d="M17 17a2 2 0 1 0 4 0"/></svg>
+                        <h1 class="text-lg font-bold text-slate-800">Saga Workflow Designer</h1>
+                        <span class="bg-slate-200 text-slate-600 text-xs font-semibold px-2 py-0.5 rounded-full">POC</span>
+                    </div>
+                    <div class="flex-1 px-12">
+                        <div class="max-w-xs relative">
+                            <label for="clinic-select" class="absolute -top-2 left-2 inline-block bg-white px-1 text-xs font-medium text-slate-500">CLINIC</label>
+                            <select id="clinic-select" v-model="state.selectedClinicId" class="block w-full pl-3 pr-10 py-2 text-base border border-slate-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                                <option v-for="clinic in state.clinics" :key="clinic.id" :value="clinic.id">{{ clinic.name }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button @click="exportJson" class="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors">Export JSON</button>
+                        <button @click="() => alert('Saved!')" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors">Save Workflow</button>
+                    </div>
+                </header>
+
+                <!-- Main Content -->
+                <div class="flex flex-1 pt-16">
+                    <!-- Left Panel: Toolbox -->
+                    <aside class="w-72 bg-white border-r border-slate-200 p-4 shrink-0 overflow-y-auto">
+                        <h2 class="text-sm font-semibold text-slate-600 mb-4">COMPONENTS</h2>
+                        <div class="space-y-2">
+                            <div v-for="node in availableNodes" :key="node.type"
+                                class="p-3 border border-slate-200 rounded-md flex items-center gap-3 cursor-grab hover:bg-slate-50 hover:border-blue-500 hover:shadow-sm transition-all"
+                                :draggable="true" @dragstart="handleToolboxDragStart($event, node)">
+                                <div class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded" v-html="node.icon"></div>
+                                <span class="font-medium text-sm">{{ node.name }}</span>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- Center Panel: Canvas -->
+                    <main class="flex-1 bg-slate-50 relative overflow-hidden"
+                          @dragover.prevent @drop="handleCanvasDrop"
+                          @mousemove="handleCanvasMouseMove"
+                          @mouseup="handleCanvasMouseUp"
+                          @mouseleave="handleCanvasMouseUp"
+                          @click="state.selectedNode = null"
+                          @selectstart.prevent
+                          :class="{ 'canvas-dragging': isDragging }">
+
+                        <svg class="absolute top-0 left-0 w-full h-full pointer-events-none z-0" style="stroke: #94a3b8; stroke-width: 2px;">
+                            <defs>
+                                <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto">
+                                    <polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8" />
+                                </marker>
+                            </defs>
+                            <g v-for="connection in state.connections" :key="connection.id">
+                                <path :d="connectionPath(connection)" fill="none" marker-end="url(#arrowhead)"></path>
+                            </g>
+                             <path v-if="previewPath" :d="previewPath" fill="none" stroke-dasharray="5,5" style="stroke: #3b82f6; stroke-width: 2px;"></path>
+                        </svg>
+
+                        <div v-for="node in state.nodes" :key="node.id"
+                            class="absolute bg-white border rounded-lg shadow-md hover:shadow-lg transition-shadow cursor-grab w-64 z-10"
+                            :class="{ 'border-blue-500 shadow-xl': state.selectedNode && state.selectedNode.id === node.id }"
+                            :style="{ top: node.y + 'px', left: node.x + 'px' }"
+                            @mousedown="handleNodeMouseDown($event, node.id)">
+                            <div class="p-3 border-b bg-slate-50 rounded-t-lg flex items-center gap-3">
+                                <div class="w-6 h-6 flex items-center justify-center" v-html="getNodeType(node.type).icon"></div>
+                                <span class="font-semibold text-sm">{{ getNodeType(node.type).name }}</span>
+                            </div>
+                            <div class="p-3 text-sm text-slate-600 truncate">
+                                {{ node.data.summary || 'Click to configure...' }}
+                            </div>
+                            <div class="node-connector node-input" @mousedown.stop @mouseup.stop="handleConnectorMouseUp(node.id)"></div>
+                            <div class="node-connector node-output" @mousedown.stop="handleConnectorMouseDown(node.id, $event)"></div>
+                        </div>
+                    </main>
+
+                    <!-- Right Panel: Inspector -->
+                    <aside class="w-96 bg-white border-l border-slate-200 shrink-0 p-6 overflow-y-auto">
+                        <div v-if="state.selectedNode">
+                            <div class="flex justify-between items-center mb-6">
+                                <h2 class="text-lg font-bold text-slate-800">Configure Step</h2>
+                                <button @click="deleteSelectedNode" class="text-slate-400 hover:text-red-500">
+                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </button>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Step Name</label>
+                                    <input type="text" v-model="state.selectedNode.data.name" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+
+                                <div v-if="state.selectedNode.type === 'send-sms'">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">SMS Content</label>
+                                    <textarea v-model="state.selectedNode.data.message" rows="4" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Use {{patient.firstName}} for variables."></textarea>
+                                </div>
+
+                                <div v-if="state.selectedNode.type === 'make-call'">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Vapi Assistant ID</label>
+                                    <input type="text" v-model="state.selectedNode.data.assistantId" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., asst-1234...">
+                                </div>
+
+                                <div v-if="state.selectedNode.type === 'wait'">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Duration</label>
+                                    <div class="flex gap-2">
+                                        <input type="number" v-model.number="state.selectedNode.data.duration" class="w-1/2 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <select v-model="state.selectedNode.data.unit" class="w-1/2 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option>minutes</option>
+                                            <option>hours</option>
+                                            <option>days</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div v-if="state.selectedNode.type === 'if-else'">
+                                     <label class="block text-sm font-medium text-slate-700 mb-1">Condition</label>
+                                     <input type="text" v-model="state.selectedNode.data.condition" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., call.outcome === 'ANSWERED'">
+                                     <p class="text-xs text-slate-500 mt-1">Define the condition for the 'true' path.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="text-center pt-20">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mx-auto text-slate-400 mb-4"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m12 14-4-4 4-4"/><path d="M16 10h-8"/></svg>
+                            <p class="text-slate-500 font-medium">Select a step to configure</p>
+                            <p class="text-slate-400 text-sm">Drag components from the left panel to build your workflow.</p>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        `,
+                setup() {
+                    // --- COMPOSING THE LOGIC ---
+                    // We call our composable functions to get all the reactive state and methods.
+                    const {
+                        state,
+                        getNodeType,
+                        selectNode,
+                        deleteSelectedNode,
+                        addNode,
+                        exportJson,
+                    } = useWorkflowState();
+                    const {
+                        previewPath,
+                        handleConnectorMouseDown,
+                        handleConnectorMouseUp,
+                        updatePreviewPath,
+                        connectionPath,
+                        connectionState,
+                        cancelConnection,
+                    } = useConnections(state);
+                    const {
+                        isDragging,
+                        handleNodeMouseDown,
+                        handleCanvasMouseMove,
+                        handleCanvasMouseUp,
+                    } = useNodeDragging(state, connectionState);
+
+                    // This watcher automatically updates the summary text on the node card when the user types in the inspector.
+                    watch(
+                        () => state.selectedNode?.data,
+                        (newData) => {
+                            if (state.selectedNode) {
+                                const node = state.selectedNode;
+                                let summary = "Click to configure...";
+                                switch (node.type) {
+                                    case "send-sms":
+                                        summary =
+                                            newData.message ||
+                                            "No message set.";
+                                        break;
+                                    case "make-call":
+                                        summary =
+                                            newData.assistantId ||
+                                            "No assistant set.";
+                                        break;
+                                    case "wait":
+                                        summary = `${newData.duration || 0} ${newData.unit || "minutes"}`;
+                                        break;
+                                    case "if-else":
+                                        summary =
+                                            newData.condition ||
+                                            "No condition set.";
+                                        break;
+                                    case "trigger":
+                                        summary =
+                                            "Starts when a new referral is created.";
+                                        break;
+                                }
+                                node.data.summary = summary;
+                            }
+                        },
+                        { deep: true },
+                    );
+
+                    // --- DRAG & DROP HANDLERS ---
+                    function handleToolboxDragStart(event, nodeType) {
+                        event.dataTransfer.setData(
+                            "nodeType",
+                            JSON.stringify(nodeType),
+                        );
+                        event.dataTransfer.effectAllowed = "copy";
+                    }
+
+                    function handleCanvasDrop(event) {
+                        const nodeTypeJSON =
+                            event.dataTransfer.getData("nodeType");
+                        if (nodeTypeJSON) {
+                            addNode(event, JSON.parse(nodeTypeJSON));
+                        }
+                    }
+
+                    // --- MOUSE MOVE ON CANVAS (for connections) ---
+                    function handleMasterCanvasMouseMove(event) {
+                        handleCanvasMouseMove(event); // from useNodeDragging
+                        updatePreviewPath(event); // from useConnections
+                    }
+
+                    function handleMasterCanvasMouseUp(event) {
+                        handleCanvasMouseUp(cancelConnection); // from useNodeDragging with connection cancel
+                    }
+
+                    // Expose everything needed by the template
+                    return {
+                        state,
+                        availableNodes,
+                        getNodeType,
+                        selectNode,
+                        deleteSelectedNode,
+                        exportJson,
+                        isDragging,
+                        handleNodeMouseDown,
+                        handleCanvasMouseMove: handleMasterCanvasMouseMove,
+                        handleCanvasMouseUp: handleMasterCanvasMouseUp,
+                        handleToolboxDragStart,
+                        handleCanvasDrop,
+                        previewPath,
+                        handleConnectorMouseDown,
+                        handleConnectorMouseUp,
+                        connectionPath,
+                    };
+                },
+            });
+
+            app.mount("#app");
+        </script>
+    </body>
+</html>
