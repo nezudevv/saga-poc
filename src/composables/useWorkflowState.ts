@@ -18,8 +18,8 @@ import {
 const mockClinics: Clinic[] = [
   {
     id: "clinic_1",
-    name: "Downtown Medical Center",
-    phone: "(555) 123-4567",
+    name: "Example Medical Center",
+    phone: "(555) 555-5555",
     email: "contact@downtownmed.com",
     voiceSettings: {
       voice: "sarah",
@@ -37,8 +37,8 @@ const mockClinics: Clinic[] = [
   },
   {
     id: "clinic_2",
-    name: "Northside Family Practice",
-    phone: "(555) 987-6543",
+    name: "Example Family Practice",
+    phone: "(444) 444-4444",
     email: "hello@northsidefp.com",
     voiceSettings: {
       voice: "david",
@@ -56,8 +56,8 @@ const mockClinics: Clinic[] = [
   },
   {
     id: "clinic_3",
-    name: "West End Specialty Clinic",
-    phone: "(555) 456-7890",
+    name: "Example Specialty Clinic",
+    phone: "(333) 333-3333",
     email: "admin@westendspecialty.com",
     voiceSettings: {
       voice: "emma",
